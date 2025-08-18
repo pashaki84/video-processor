@@ -15,6 +15,15 @@ app.use(cors());
 app.use(express.json());
 app.use(express.static('public'));
 
+// API Token authentication middleware for webhook
+app.use('/webhook', (req, res, next) => {
+  const token = req.headers['authorization']?.replace('Bearer ', '');
+  if (process.env.API_TOKEN && token !== process.env.API_TOKEN) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+  next();
+});
+
 // Telegram Bot setup
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
 const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID;
@@ -337,6 +346,7 @@ app.listen(PORT, '0.0.0.0', () => {
   console.log(`Video Processing Service running on port ${PORT}`);
   console.log(`Environment: ${process.env.NODE_ENV || 'development'}`);
   console.log(`Telegram Bot: ${TELEGRAM_BOT_TOKEN ? 'Configured' : 'Not configured'}`);
+  console.log(`API Token: ${process.env.API_TOKEN ? 'Configured' : 'Not configured'}`);
 });
 
 module.exports = app;
