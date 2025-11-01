@@ -47,10 +47,10 @@ const upload = multer({
   storage: storage,
   limits: { fileSize: 100 * 1024 * 1024 }, // 100MB
   fileFilter: (req, file, cb) => {
-    if (file.mimetype.startsWith('video/') || file.mimetype.startsWith('audio/')) {
+    if (file.mimetype.startsWith('video/') || file.mimetype.startsWith('audio/') || file.mimetype.startsWith('image/')) {
       cb(null, true);
     } else {
-      cb(new Error('Only video and audio files are allowed!'));
+      cb(new Error('Only video, audio and image files are allowed!'));
     }
   }
 });
@@ -169,6 +169,196 @@ function cleanupFiles(files) {
   });
 }
 
+// ========================================
+// SLIDESHOW FUNCTIONS
+// ========================================
+
+// Shuffle array using Fisher-Yates algorithm for unique ordering
+function shuffleArray(array) {
+  const shuffled = [...array];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled;
+}
+
+// Generate animation effects for images
+const animationEffects = {
+  // Zoom in effect
+  zoomIn: (duration) => `zoompan=z='min(zoom+0.0015,1.5)':d=${duration * 25}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1920x1080`,
+
+  // Zoom out effect
+  zoomOut: (duration) => `zoompan=z='if(lte(zoom,1.0),1.5,max(1.001,zoom-0.0015))':d=${duration * 25}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1920x1080`,
+
+  // Pan left to right
+  panRight: (duration) => `zoompan=z='1.3':d=${duration * 25}:x='iw/2-(iw/zoom/2)+x*2':y='ih/2-(ih/zoom/2)':s=1920x1080`,
+
+  // Pan right to left
+  panLeft: (duration) => `zoompan=z='1.3':d=${duration * 25}:x='iw/2-(iw/zoom/2)-x*2':y='ih/2-(ih/zoom/2)':s=1920x1080`,
+
+  // Pan top to bottom
+  panDown: (duration) => `zoompan=z='1.3':d=${duration * 25}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)+y*2':s=1920x1080`,
+
+  // Pan bottom to top
+  panUp: (duration) => `zoompan=z='1.3':d=${duration * 25}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)-y*2':s=1920x1080`,
+
+  // Diagonal pan (top-left to bottom-right)
+  panDiagonal: (duration) => `zoompan=z='1.3':d=${duration * 25}:x='iw/2-(iw/zoom/2)+x*2':y='ih/2-(ih/zoom/2)+y*2':s=1920x1080`,
+
+  // Ken Burns effect (zoom + pan)
+  kenBurns: (duration) => `zoompan=z='min(zoom+0.0015,1.5)':d=${duration * 25}:x='iw/2-(iw/zoom/2)+x*1.5':y='ih/2-(ih/zoom/2)+y*1.5':s=1920x1080`,
+};
+
+// Get random animation effect
+function getRandomEffect(duration = 3) {
+  const effects = Object.values(animationEffects);
+  const randomEffect = effects[Math.floor(Math.random() * effects.length)];
+  return randomEffect(duration);
+}
+
+// Create slideshow video from images
+function createSlideshow(imagePaths, audioPath, outputPath, options = {}) {
+  return new Promise((resolve, reject) => {
+    const {
+      imageDuration = 3, // seconds per image
+      transition = 'fade', // transition type
+      transitionDuration = 0.5, // transition duration in seconds
+      randomEffects = true,
+      fps = 25
+    } = options;
+
+    // Build FFmpeg filter complex
+    let filterComplex = '';
+    const inputs = [];
+
+    // Add all images as inputs
+    imagePaths.forEach((imgPath, index) => {
+      inputs.push(imgPath);
+    });
+
+    // Create video segments with animations
+    imagePaths.forEach((imgPath, index) => {
+      const effect = randomEffects ? getRandomEffect(imageDuration) : animationEffects.zoomIn(imageDuration);
+
+      filterComplex += `[${index}:v]${effect},format=yuv420p,setpts=PTS-STARTPTS[v${index}];`;
+    });
+
+    // Add crossfade transitions between segments
+    if (imagePaths.length > 1) {
+      let currentStream = '[v0]';
+
+      for (let i = 1; i < imagePaths.length; i++) {
+        const offset = i * imageDuration - (i * transitionDuration);
+
+        if (i === 1) {
+          filterComplex += `${currentStream}[v${i}]xfade=transition=${transition}:duration=${transitionDuration}:offset=${offset - transitionDuration}[vf${i}];`;
+        } else {
+          filterComplex += `[vf${i-1}][v${i}]xfade=transition=${transition}:duration=${transitionDuration}:offset=${offset - transitionDuration}[vf${i}];`;
+        }
+
+        if (i === imagePaths.length - 1) {
+          currentStream = `[vf${i}]`;
+        }
+      }
+    } else {
+      filterComplex = filterComplex.slice(0, -1); // Remove last semicolon
+    }
+
+    // Start building the FFmpeg command
+    let command = ffmpeg();
+
+    // Add image inputs
+    imagePaths.forEach(imgPath => {
+      command = command.input(imgPath).inputOptions(['-loop 1', `-t ${imageDuration}`]);
+    });
+
+    // Add audio if provided
+    if (audioPath) {
+      command = command.input(audioPath);
+    }
+
+    const finalVideoStream = imagePaths.length > 1 ? `[vf${imagePaths.length - 1}]` : '[v0]';
+
+    command
+      .complexFilter(filterComplex + finalVideoStream.slice(1, -1))
+      .outputOptions([
+        '-map', imagePaths.length > 1 ? `[vf${imagePaths.length - 1}]` : '[v0]',
+        audioPath ? '-map' : '',
+        audioPath ? `${imagePaths.length}:a` : '',
+        '-c:v', 'libx264',
+        '-preset', 'medium',
+        '-crf', '23',
+        '-c:a', 'aac',
+        '-b:a', '192k',
+        '-ar', '44100',
+        '-pix_fmt', 'yuv420p',
+        '-movflags', '+faststart',
+        '-shortest'
+      ].filter(opt => opt !== ''))
+      .output(outputPath)
+      .on('start', (commandLine) => {
+        console.log('FFmpeg slideshow started:', commandLine);
+      })
+      .on('progress', (progress) => {
+        console.log(`Slideshow progress: ${progress.percent ? progress.percent.toFixed(2) : 0}%`);
+      })
+      .on('end', () => {
+        console.log('Slideshow created successfully');
+        resolve(outputPath);
+      })
+      .on('error', (err, stdout, stderr) => {
+        console.error('FFmpeg slideshow error:', err.message);
+        console.error('FFmpeg stderr:', stderr);
+        reject(err);
+      })
+      .run();
+  });
+}
+
+// Generate multiple unique slideshows with different image orders
+async function generateMultipleSlideshows(imagePaths, audioPath, count, outputDir) {
+  const results = [];
+  const errors = [];
+
+  for (let i = 0; i < count; i++) {
+    try {
+      console.log(`Generating slideshow ${i + 1}/${count}...`);
+
+      // Shuffle images for unique order
+      const shuffledImages = shuffleArray(imagePaths);
+
+      // Generate unique output filename
+      const timestamp = Date.now();
+      const outputPath = path.join(outputDir, `slideshow-${timestamp}-${i + 1}.mp4`);
+
+      // Create slideshow
+      await createSlideshow(shuffledImages, audioPath, outputPath, {
+        imageDuration: 3,
+        transition: 'fade',
+        transitionDuration: 0.5,
+        randomEffects: true
+      });
+
+      results.push({
+        index: i + 1,
+        filename: path.basename(outputPath),
+        path: outputPath,
+        size: fs.statSync(outputPath).size
+      });
+
+    } catch (error) {
+      console.error(`Error generating slideshow ${i + 1}:`, error);
+      errors.push({
+        index: i + 1,
+        error: error.message
+      });
+    }
+  }
+
+  return { results, errors };
+}
+
 // Routes
 
 // Health check
@@ -178,6 +368,8 @@ app.get('/', (req, res) => {
     message: 'Video Processing Service is running',
     endpoints: {
       '/process-video': 'POST - Process video with audio replacement and watermark',
+      '/create-slideshow': 'POST - Create slideshow from images with audio',
+      '/create-multiple-slideshows': 'POST - Create multiple unique slideshows with different image orders',
       '/webhook': 'POST - Webhook endpoint for external services'
     }
   });
@@ -312,15 +504,177 @@ async function processVideoFromWebhook(videoUrl, audioUrl, watermarkText, callba
   }
 }
 
+// Create slideshow from images
+app.post('/create-slideshow', upload.fields([
+  { name: 'images', maxCount: 100 },
+  { name: 'audio', maxCount: 1 }
+]), async (req, res) => {
+  let imagePaths = [];
+  let audioPath = null;
+  let outputPath = null;
+
+  try {
+    const {
+      imageDuration = 3,
+      transition = 'fade',
+      transitionDuration = 0.5,
+      randomEffects = 'true',
+      sendToTelegram: shouldSendToTelegram
+    } = req.body;
+
+    // Validate images
+    if (!req.files?.images || req.files.images.length === 0) {
+      return res.status(400).json({ error: 'No images provided. Please upload at least one image.' });
+    }
+
+    // Get image paths
+    imagePaths = req.files.images.map(file => file.path);
+    console.log(`Creating slideshow with ${imagePaths.length} images`);
+
+    // Get audio path if provided
+    if (req.files?.audio) {
+      audioPath = req.files.audio[0].path;
+    }
+
+    // Generate output filename
+    const timestamp = Date.now();
+    outputPath = `output/slideshow-${timestamp}.mp4`;
+
+    // Create slideshow
+    await createSlideshow(imagePaths, audioPath, outputPath, {
+      imageDuration: parseFloat(imageDuration),
+      transition,
+      transitionDuration: parseFloat(transitionDuration),
+      randomEffects: randomEffects === 'true'
+    });
+
+    // Send to Telegram if requested
+    if (shouldSendToTelegram === 'true') {
+      await sendToTelegram(outputPath, `Slideshow with ${imagePaths.length} images`);
+    }
+
+    // Send response
+    res.json({
+      success: true,
+      message: 'Slideshow created successfully',
+      downloadUrl: `/download/${path.basename(outputPath)}`,
+      fileSize: fs.statSync(outputPath).size,
+      imageCount: imagePaths.length
+    });
+
+    // Clean up input files after 5 minutes
+    setTimeout(() => {
+      const filesToClean = [...imagePaths, audioPath].filter(Boolean);
+      cleanupFiles(filesToClean);
+    }, 5 * 60 * 1000);
+
+  } catch (error) {
+    console.error('Slideshow creation error:', error);
+
+    // Clean up files on error
+    const filesToClean = [...imagePaths, audioPath, outputPath].filter(Boolean);
+    cleanupFiles(filesToClean);
+
+    res.status(500).json({
+      error: 'Slideshow creation failed',
+      message: error.message
+    });
+  }
+});
+
+// Create multiple unique slideshows
+app.post('/create-multiple-slideshows', upload.fields([
+  { name: 'images', maxCount: 100 },
+  { name: 'audio', maxCount: 1 }
+]), async (req, res) => {
+  let imagePaths = [];
+  let audioPath = null;
+
+  try {
+    const {
+      count = 1,
+      sendToTelegram: shouldSendToTelegram
+    } = req.body;
+
+    // Validate images
+    if (!req.files?.images || req.files.images.length === 0) {
+      return res.status(400).json({ error: 'No images provided. Please upload at least one image.' });
+    }
+
+    // Validate count
+    const slideshowCount = parseInt(count);
+    if (slideshowCount < 1 || slideshowCount > 100) {
+      return res.status(400).json({ error: 'Count must be between 1 and 100' });
+    }
+
+    // Get image paths
+    imagePaths = req.files.images.map(file => file.path);
+    console.log(`Creating ${slideshowCount} unique slideshows with ${imagePaths.length} images`);
+
+    // Get audio path if provided
+    if (req.files?.audio) {
+      audioPath = req.files.audio[0].path;
+    }
+
+    // Generate multiple slideshows
+    const { results, errors } = await generateMultipleSlideshows(
+      imagePaths,
+      audioPath,
+      slideshowCount,
+      outputDir
+    );
+
+    // Send to Telegram if requested
+    if (shouldSendToTelegram === 'true' && results.length > 0) {
+      for (const result of results) {
+        await sendToTelegram(result.path, `Slideshow ${result.index}/${slideshowCount}`);
+      }
+    }
+
+    // Send response
+    res.json({
+      success: true,
+      message: `Generated ${results.length} slideshows successfully`,
+      results: results.map(r => ({
+        index: r.index,
+        downloadUrl: `/download/${r.filename}`,
+        fileSize: r.size
+      })),
+      errors: errors.length > 0 ? errors : undefined,
+      imageCount: imagePaths.length,
+      totalGenerated: results.length,
+      totalErrors: errors.length
+    });
+
+    // Clean up input files after 10 minutes
+    setTimeout(() => {
+      const filesToClean = [...imagePaths, audioPath].filter(Boolean);
+      cleanupFiles(filesToClean);
+    }, 10 * 60 * 1000);
+
+  } catch (error) {
+    console.error('Multiple slideshows creation error:', error);
+
+    // Clean up files on error
+    const filesToClean = [...imagePaths, audioPath].filter(Boolean);
+    cleanupFiles(filesToClean);
+
+    res.status(500).json({
+      error: 'Multiple slideshows creation failed',
+      message: error.message
+    });
+  }
+});
+
 // Download processed video
 app.get('/download/:filename', (req, res) => {
   const filename = req.params.filename;
   const filePath = path.join(__dirname, 'output', filename);
-  
+
   if (!fs.existsSync(filePath)) {
     return res.status(404).json({ error: 'File not found' });
   }
-  
+
   res.download(filePath, (err) => {
     if (err) {
       console.error('Download error:', err);

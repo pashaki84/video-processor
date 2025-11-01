@@ -1,12 +1,22 @@
-# 🎬 Video Processor
+# 🎬 Video & Slideshow Processor
 
-Сервис для обработки видео с заменой звука и добавлением водяных знаков. Идеально подходит для создания контента в социальных сетях.
+Мощный сервис для обработки видео и создания слайд-шоу с анимированными эффектами. Идеально подходит для создания контента в социальных сетях.
 
 ## ✨ Возможности
 
+### Обработка видео
 - 📹 **Обработка видео** - загрузка файлов или по ссылкам (Instagram, TikTok, YouTube)
 - 🎵 **Замена звука** - подмена аудиодорожки в видео
 - 💧 **Водяные знаки** - добавление текста поверх видео
+
+### Создание слайд-шоу
+- 🖼️ **Слайд-шоу из фото** - создание видео из изображений с анимацией
+- ✨ **Эффекты анимации** - зум (zoom in/out), параллакс, панорама, Ken Burns эффект
+- 🎬 **Переходы** - плавные переходы между слайдами (fade, wipe, slide, dissolve)
+- 🔄 **Уникальные видео** - генерация множества видео с разным порядком изображений
+- 🎵 **Аудио треки** - наложение музыки на слайд-шоу
+
+### Интеграция
 - 📱 **Telegram интеграция** - автоматическая отправка результата
 - 🔗 **Webhook API** - автоматизация обработки
 - 🌐 **Веб-интерфейс** - удобный UI для ручной обработки
@@ -123,6 +133,80 @@ curl -X POST http://your-service-url/process-video \
   -F "watermarkText=@your_channel"
 ```
 
+### POST /create-slideshow
+
+Создание слайд-шоу из изображений:
+
+```bash
+curl -X POST http://your-service-url/create-slideshow \
+  -F "images=@photo1.jpg" \
+  -F "images=@photo2.jpg" \
+  -F "images=@photo3.jpg" \
+  -F "audio=@music.mp3" \
+  -F "imageDuration=3" \
+  -F "transition=fade" \
+  -F "transitionDuration=0.5" \
+  -F "randomEffects=true" \
+  -F "sendToTelegram=true"
+```
+
+**Параметры:**
+- `images` - изображения (можно до 100)
+- `audio` - аудио файл (опционально)
+- `imageDuration` - длительность каждого изображения в секундах (по умолчанию 3)
+- `transition` - тип перехода: fade, wipeleft, wiperight, slideleft, slideright, dissolve
+- `transitionDuration` - длительность перехода в секундах (по умолчанию 0.5)
+- `randomEffects` - случайные эффекты анимации (true/false)
+- `sendToTelegram` - отправить в Telegram (true/false)
+
+**Доступные эффекты анимации:**
+- Zoom In - приближение изображения
+- Zoom Out - отдаление изображения
+- Pan Right - движение вправо
+- Pan Left - движение влево
+- Pan Up - движение вверх
+- Pan Down - движение вниз
+- Pan Diagonal - диагональное движение
+- Ken Burns - комбинированный эффект зума и панорамы
+
+### POST /create-multiple-slideshows
+
+Создание множества уникальных слайд-шоу с разным порядком изображений:
+
+```bash
+curl -X POST http://your-service-url/create-multiple-slideshows \
+  -F "images=@photo1.jpg" \
+  -F "images=@photo2.jpg" \
+  -F "images=@photo3.jpg" \
+  -F "audio=@music.mp3" \
+  -F "count=10" \
+  -F "sendToTelegram=true"
+```
+
+**Параметры:**
+- `images` - изображения (можно до 100)
+- `audio` - аудио файл (опционально)
+- `count` - количество уникальных видео (1-100)
+- `sendToTelegram` - отправить в Telegram (true/false)
+
+**Пример ответа:**
+```json
+{
+  "success": true,
+  "message": "Generated 10 slideshows successfully",
+  "results": [
+    {
+      "index": 1,
+      "downloadUrl": "/download/slideshow-123456789-1.mp4",
+      "fileSize": 5242880
+    }
+  ],
+  "imageCount": 20,
+  "totalGenerated": 10,
+  "totalErrors": 0
+}
+```
+
 ### POST /webhook
 
 Webhook для автоматической обработки:
@@ -145,6 +229,76 @@ curl -X POST http://your-service-url/webhook \
 ```bash
 curl -O http://your-service-url/download/processed-123456789.mp4
 ```
+
+## 💡 Примеры использования
+
+### Создание слайд-шоу для Instagram Reels
+
+```bash
+# 1. Подготовьте 10-15 изображений и музыкальный трек
+# 2. Создайте слайд-шоу
+curl -X POST http://localhost:8080/create-slideshow \
+  -F "images=@photo1.jpg" \
+  -F "images=@photo2.jpg" \
+  -F "images=@photo3.jpg" \
+  -F "audio=@music.mp3" \
+  -F "imageDuration=2" \
+  -F "transition=fade" \
+  -F "randomEffects=true"
+
+# Получите видео в формате 1920x1080 с анимированными эффектами
+```
+
+### Генерация 100 уникальных видео для рекламы
+
+```bash
+# Из 100 изображений создать 100 разных видео
+curl -X POST http://localhost:8080/create-multiple-slideshows \
+  -F "images=@img1.jpg" \
+  -F "images=@img2.jpg" \
+  ... (100 изображений) \
+  -F "audio=@background_music.mp3" \
+  -F "count=100"
+
+# Каждое видео будет иметь уникальный порядок изображений
+# и разные эффекты анимации
+```
+
+### Автоматизация через Webhook
+
+```javascript
+// Интеграция с вашим сервисом
+const createSlideshow = async (images, audioUrl) => {
+  const response = await fetch('http://your-service/webhook', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      imageUrls: images,
+      audioUrl: audioUrl,
+      options: {
+        imageDuration: 3,
+        randomEffects: true
+      }
+    })
+  });
+  return response.json();
+};
+```
+
+## 🎨 Эффекты анимации
+
+Приложение поддерживает следующие эффекты:
+
+1. **Zoom In** - медленное приближение к изображению
+2. **Zoom Out** - медленное отдаление от изображения
+3. **Pan Right** - панорама слева направо
+4. **Pan Left** - панорама справа налево
+5. **Pan Up** - панорама снизу вверх
+6. **Pan Down** - панорама сверху вниз
+7. **Pan Diagonal** - диагональная панорама
+8. **Ken Burns** - комбинированный эффект зума и панорамы
+
+Все эффекты применяются случайным образом к каждому изображению, создавая динамичное и профессионально выглядящее видео.
 
 ## 🔧 Конфигурация
 

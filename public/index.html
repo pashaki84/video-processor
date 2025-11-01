@@ -255,9 +255,9 @@
 </head>
 <body>
     <div class="container">
-        <h1>🎬 Reels Processor</h1>
-        <p class="subtitle">Замена звука в видео и добавление водяных знаков</p>
-        
+        <h1>🎬 Video & Slideshow Processor</h1>
+        <p class="subtitle">Обработка видео и создание слайд-шоу с анимацией</p>
+
         <div class="feature-list">
             <div class="feature-card">
                 <div class="feature-icon">📹</div>
@@ -270,21 +270,22 @@
                 <p>Подмена аудиодорожки</p>
             </div>
             <div class="feature-card">
-                <div class="feature-icon">💧</div>
-                <h3>Водяные знаки</h3>
-                <p>Добавление текста на видео</p>
+                <div class="feature-icon">🖼️</div>
+                <h3>Слайд-шоу</h3>
+                <p>Создание видео из фото с анимацией</p>
             </div>
             <div class="feature-card">
-                <div class="feature-icon">📱</div>
-                <h3>Telegram</h3>
-                <p>Автоотправка результата</p>
+                <div class="feature-icon">✨</div>
+                <h3>Эффекты</h3>
+                <p>Зум, параллакс, панорама</p>
             </div>
         </div>
-        
+
         <div class="tabs">
-            <div class="tab active" onclick="switchTab('upload')">📁 Загрузка файлов</div>
-            <div class="tab" onclick="switchTab('url')">🔗 По ссылке</div>
-            <div class="tab" onclick="switchTab('webhook')">📡 Webhook API</div>
+            <div class="tab active" onclick="switchTab('upload', event)">📁 Обработка видео</div>
+            <div class="tab" onclick="switchTab('slideshow', event)">🖼️ Слайд-шоу</div>
+            <div class="tab" onclick="switchTab('url', event)">🔗 По ссылке</div>
+            <div class="tab" onclick="switchTab('webhook', event)">📡 Webhook API</div>
         </div>
         
         <!-- Upload Tab -->
@@ -323,7 +324,104 @@
                 <button type="submit" class="submit-btn">🚀 Обработать видео</button>
             </form>
         </div>
-        
+
+        <!-- Slideshow Tab -->
+        <div id="slideshow-tab" class="tab-content">
+            <form id="slideshowForm" enctype="multipart/form-data">
+                <div class="form-group">
+                    <label for="imagesFile">🖼️ Изображения (можно выбрать несколько):</label>
+                    <div class="file-input-wrapper">
+                        <input type="file" id="imagesFile" name="images" accept="image/*" multiple required>
+                        <label for="imagesFile" class="file-input-label">
+                            Выберите изображения или перетащите сюда
+                        </label>
+                    </div>
+                    <small style="color: #666; margin-top: 5px; display: block;">Можно загрузить до 100 изображений</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="slideshowAudio">🎵 Аудио файл (опционально):</label>
+                    <div class="file-input-wrapper">
+                        <input type="file" id="slideshowAudio" name="audio" accept="audio/*">
+                        <label for="slideshowAudio" class="file-input-label">
+                            Выберите аудио файл для фона
+                        </label>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="imageDuration">⏱️ Длительность каждого изображения (секунды):</label>
+                    <input type="number" id="imageDuration" name="imageDuration" value="3" min="1" max="10" step="0.5" style="width: 100px;">
+                </div>
+
+                <div class="form-group">
+                    <label for="transition">🎬 Тип перехода:</label>
+                    <select id="transition" name="transition" style="width: 100%; padding: 12px; border: 2px solid #e1e1e1; border-radius: 10px; font-size: 16px;">
+                        <option value="fade">Плавное затухание (Fade)</option>
+                        <option value="wipeleft">Смахивание влево</option>
+                        <option value="wiperight">Смахивание вправо</option>
+                        <option value="wipeup">Смахивание вверх</option>
+                        <option value="wipedown">Смахивание вниз</option>
+                        <option value="slideleft">Скольжение влево</option>
+                        <option value="slideright">Скольжение вправо</option>
+                        <option value="dissolve">Растворение</option>
+                    </select>
+                </div>
+
+                <div class="checkbox-group">
+                    <input type="checkbox" id="randomEffects" name="randomEffects" value="true" checked>
+                    <label for="randomEffects">✨ Случайные эффекты анимации (зум, параллакс, панорама)</label>
+                </div>
+
+                <div class="checkbox-group">
+                    <input type="checkbox" id="sendTelegramSlideshow" name="sendToTelegram" value="true">
+                    <label for="sendTelegramSlideshow">📱 Отправить в Telegram</label>
+                </div>
+
+                <button type="submit" class="submit-btn">🚀 Создать слайд-шоу</button>
+            </form>
+
+            <div style="margin-top: 30px; padding: 20px; background: #e3f2fd; border-radius: 10px;">
+                <h4>💡 Создание множественных уникальных видео</h4>
+                <p style="margin: 10px 0;">Хотите создать несколько видео с разным порядком картинок?</p>
+                <form id="multipleSlideshowForm" enctype="multipart/form-data">
+                    <div class="form-group" style="margin-top: 15px;">
+                        <label for="multiImages">🖼️ Изображения:</label>
+                        <div class="file-input-wrapper">
+                            <input type="file" id="multiImages" name="images" accept="image/*" multiple required>
+                            <label for="multiImages" class="file-input-label">
+                                Выберите изображения
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="multiAudio">🎵 Аудио файл (опционально):</label>
+                        <div class="file-input-wrapper">
+                            <input type="file" id="multiAudio" name="audio" accept="audio/*">
+                            <label for="multiAudio" class="file-input-label">
+                                Выберите аудио файл
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="videoCount">🔢 Количество уникальных видео (1-100):</label>
+                        <input type="number" id="videoCount" name="count" value="5" min="1" max="100" style="width: 100px;">
+                    </div>
+
+                    <div class="checkbox-group">
+                        <input type="checkbox" id="sendTelegramMulti" name="sendToTelegram" value="true">
+                        <label for="sendTelegramMulti">📱 Отправить в Telegram</label>
+                    </div>
+
+                    <button type="submit" class="submit-btn" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);">
+                        🎯 Создать множественные слайд-шоу
+                    </button>
+                </form>
+            </div>
+        </div>
+
         <!-- URL Tab -->
         <div id="url-tab" class="tab-content">
             <form id="urlForm">
@@ -404,10 +502,16 @@ curl -X POST <span id="webhookUrlExample">YOUR_WEBHOOK_URL</span>/webhook \
             document.getElementById('webhookUrlExample').textContent = window.location.origin;
         });
         
-        function switchTab(tabName) {
-            // Animate progress bar
-            const progressFill = document.querySelector('.progress-fill');
-            progressFill.style.width = '100%';
+        function switchTab(tabName, event) {
+            // Remove active class from all tabs and contents
+            document.querySelectorAll('.tab').forEach(tab => tab.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+
+            // Add active class to clicked tab and corresponding content
+            if (event && event.target) {
+                event.target.classList.add('active');
+            }
+            document.getElementById(tabName + '-tab').classList.add('active');
         }
         
         function hideProgress() {
@@ -486,22 +590,22 @@ curl -X POST <span id="webhookUrlExample">YOUR_WEBHOOK_URL</span>/webhook \
         // Handle URL form
         document.getElementById('urlForm').addEventListener('submit', async function(e) {
             e.preventDefault();
-            
+
             const formData = new FormData(this);
             const submitBtn = this.querySelector('.submit-btn');
-            
+
             submitBtn.disabled = true;
             submitBtn.textContent = '🔄 Скачивание и обработка...';
             showProgress();
-            
+
             try {
                 const response = await fetch('/process-video', {
                     method: 'POST',
                     body: formData
                 });
-                
+
                 const result = await response.json();
-                
+
                 if (result.success) {
                     showResult(
                         `✅ Видео успешно обработано!<br>Размер файла: ${(result.fileSize / 1024 / 1024).toFixed(2)} MB`,
@@ -516,6 +620,142 @@ curl -X POST <span id="webhookUrlExample">YOUR_WEBHOOK_URL</span>/webhook \
             } finally {
                 submitBtn.disabled = false;
                 submitBtn.textContent = '🚀 Обработать видео';
+            }
+        });
+
+        // Handle slideshow form
+        document.getElementById('slideshowForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+
+            const formData = new FormData(this);
+            const submitBtn = this.querySelector('.submit-btn');
+            const imageCount = document.getElementById('imagesFile').files.length;
+
+            if (imageCount === 0) {
+                showResult('❌ Пожалуйста, выберите хотя бы одно изображение', false);
+                return;
+            }
+
+            submitBtn.disabled = true;
+            submitBtn.textContent = '🔄 Создание слайд-шоу...';
+            showProgress();
+
+            try {
+                const response = await fetch('/create-slideshow', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    showResult(
+                        `✅ Слайд-шоу создано успешно!<br>Изображений: ${result.imageCount}<br>Размер файла: ${(result.fileSize / 1024 / 1024).toFixed(2)} MB`,
+                        true,
+                        result.downloadUrl
+                    );
+                } else {
+                    showResult(`❌ Ошибка: ${result.message || result.error}`, false);
+                }
+            } catch (error) {
+                showResult(`❌ Ошибка соединения: ${error.message}`, false);
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = '🚀 Создать слайд-шоу';
+            }
+        });
+
+        // Handle multiple slideshow form
+        document.getElementById('multipleSlideshowForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+
+            const formData = new FormData(this);
+            const submitBtn = this.querySelector('.submit-btn');
+            const imageCount = document.getElementById('multiImages').files.length;
+            const videoCount = document.getElementById('videoCount').value;
+
+            if (imageCount === 0) {
+                showResult('❌ Пожалуйста, выберите хотя бы одно изображение', false);
+                return;
+            }
+
+            submitBtn.disabled = true;
+            submitBtn.textContent = `🔄 Создание ${videoCount} слайд-шоу...`;
+            showProgress();
+
+            try {
+                const response = await fetch('/create-multiple-slideshows', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    let resultHTML = `✅ Создано ${result.totalGenerated} слайд-шоу из ${result.imageCount} изображений!<br><br>`;
+
+                    if (result.results && result.results.length > 0) {
+                        resultHTML += '<div style="max-height: 300px; overflow-y: auto;">';
+                        result.results.forEach(r => {
+                            resultHTML += `<div style="margin: 10px 0; padding: 10px; background: #f8f9fa; border-radius: 5px;">
+                                Видео ${r.index}: <a href="${r.downloadUrl}" class="download-link" download style="margin: 0; padding: 5px 10px; font-size: 14px;">📥 Скачать (${(r.fileSize / 1024 / 1024).toFixed(2)} MB)</a>
+                            </div>`;
+                        });
+                        resultHTML += '</div>';
+                    }
+
+                    if (result.errors && result.errors.length > 0) {
+                        resultHTML += `<br><strong>⚠️ Ошибки: ${result.totalErrors}</strong>`;
+                    }
+
+                    showResult(resultHTML, true);
+                } else {
+                    showResult(`❌ Ошибка: ${result.message || result.error}`, false);
+                }
+            } catch (error) {
+                showResult(`❌ Ошибка соединения: ${error.message}`, false);
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = '🎯 Создать множественные слайд-шоу';
+            }
+        });
+
+        // Update file input labels for slideshow images
+        document.getElementById('imagesFile').addEventListener('change', function(e) {
+            const label = document.querySelector('label[for="imagesFile"]');
+            if (e.target.files.length > 0) {
+                label.textContent = `✅ Выбрано изображений: ${e.target.files.length}`;
+                label.style.color = '#28a745';
+            }
+        });
+
+        document.getElementById('multiImages').addEventListener('change', function(e) {
+            const label = document.querySelector('label[for="multiImages"]');
+            if (e.target.files.length > 0) {
+                label.textContent = `✅ Выбрано изображений: ${e.target.files.length}`;
+                label.style.color = '#28a745';
+            }
+        });
+
+        document.getElementById('slideshowAudio').addEventListener('change', function(e) {
+            const label = document.querySelector('label[for="slideshowAudio"]');
+            if (e.target.files.length > 0) {
+                label.textContent = `✅ ${e.target.files[0].name}`;
+                label.style.color = '#28a745';
+            } else {
+                label.textContent = 'Выберите аудио файл для фона';
+                label.style.color = '#667eea';
+            }
+        });
+
+        document.getElementById('multiAudio').addEventListener('change', function(e) {
+            const label = document.querySelector('label[for="multiAudio"]');
+            if (e.target.files.length > 0) {
+                label.textContent = `✅ ${e.target.files[0].name}`;
+                label.style.color = '#28a745';
+            } else {
+                label.textContent = 'Выберите аудио файл';
+                label.style.color = '#667eea';
             }
         });
         

@@ -1,7 +1,7 @@
 {
   "name": "video-processor",
-  "version": "1.0.0",
-  "description": "Video processing service with audio replacement and watermark overlay for social media content",
+  "version": "2.0.0",
+  "description": "Video processing and slideshow creation service with audio replacement, animated effects, and watermark overlay for social media content",
   "main": "app.js",
   "scripts": {
     "start": "node app.js",
@@ -23,7 +23,12 @@
   "keywords": [
     "video",
     "processing",
+    "slideshow",
     "ffmpeg",
+    "animation",
+    "zoom",
+    "parallax",
+    "ken-burns",
     "yt-dlp",
     "telegram",
     "reels",
